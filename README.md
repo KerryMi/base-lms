@@ -130,8 +130,8 @@
 
 ### Шаг 1. Клонирование репозитория на сервер
 ```bash
-git clone <URL_вашего_репозитория> base
-cd base
+git clone https://github.com/KerryMi/base-lms.git
+cd base-lms
 ```
 > При переносе в полностью изолированный контур без доступа к реестру образов предварительно выгрузите образы на промежуточной машине (`docker compose pull && docker save ...`) и загрузите их на целевой сервер через `docker load`.
 
