@@ -7,8 +7,4 @@ terraform {
   }
 }
 
-provider "vkcs" {
-  project_id = "8807e885c5774590ad03679a0e3e24d0"
-  region     = "RegionOne"
-  auth_url   = "https://msk.cloud.vk.ru/infra/identity/v3/"
-}
+provider "vkcs" {}
