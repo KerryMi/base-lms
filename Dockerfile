@@ -17,7 +17,7 @@ ENV VITE_SUPABASE_URL=${VITE_SUPABASE_URL} \
     VITE_APP_URL=${VITE_APP_URL}
 
 COPY package.json package-lock.json* ./
-RUN if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+RUN if [ -f package-lock.json ]; then npm ci --legacy-peer-deps --no-audit --no-fund; else npm install --legacy-peer-deps --no-audit --no-fund; fi
 
 COPY . .
 RUN npm run build
