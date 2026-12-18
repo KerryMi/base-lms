@@ -18,7 +18,6 @@ services:
       JWT_EXP: 3600
     volumes:
       - db_data:/var/lib/postgresql/data
-      - ./supabase/migrations/0001_init_schema.sql:/docker-entrypoint-initdb.d/99-init-base.sql:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "postgres", "-h", "localhost"]
       interval: 10s
