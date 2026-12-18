@@ -7,17 +7,20 @@ coverage/
 .env*
 !.env.example
 # Terraform
-**/.terraform/*
+**/.terraform/
 *.tfstate
 *.tfstate.*
-crash.log
-crash.*.log
 *.tfvars
 !*.tfvars.example
-*.tfvars.json
+crash.log
 override.tf
 override.tf.json
 *_override.tf
 *_override.tf.json
 .terraformrc
 terraform.rc
+
+# Ansible
+**/secrets.yml
+**/vault_pass*
+*.retry

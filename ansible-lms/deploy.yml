@@ -1,0 +1,60 @@
+---
+- name: Деплой платформы base-lms
+  hosts: lms_prod
+  vars_files:
+    - secrets.yml
+  vars:
+    app_dir: /opt/base-lms
+    repo_url: https://github.com/KerryMi/base-lms.git
+    server_ip: "160.5.217.147"
+
+  tasks:
+    - name: Создать директорию проекта и назначить владельца ubuntu
+      become: true
+      ansible.builtin.file:
+        path: "{{ app_dir }}"
+        state: directory
+        owner: ubuntu
+        group: ubuntu
+        mode: "0755"
+
+    - name: Клонировать или обновить репозиторий base-lms
+      ansible.builtin.git:
+        repo: "{{ repo_url }}"
+        dest: "{{ app_dir }}"
+        version: main
+        force: true
+
+    - name: Скопировать .env.example в .env (если .env ещё не существует)
+      ansible.builtin.copy:
+        src: "{{ app_dir }}/.env.example"
+        dest: "{{ app_dir }}/.env"
+        remote_src: true
+        force: false
+        mode: "0600"
+
+    - name: Прописать пароль БД и URL сервера в .env
+      ansible.builtin.lineinfile:
+        path: "{{ app_dir }}/.env"
+        regexp: "^{{ item.key }}="
+        line: "{{ item.key }}={{ item.value }}"
+      loop:
+        - { key: "POSTGRES_PASSWORD", value: "{{ db_pass }}" }
+        - { key: "APP_URL", value: "http://{{ server_ip }}:8080" }
+        - { key: "VITE_SUPABASE_URL", value: "http://{{ server_ip }}:8000" }
+      no_log: true
+
+    - name: Собрать и запустить контейнеры Docker Compose
+      community.docker.docker_compose_v2:
+        project_src: "{{ app_dir }}"
+        build: always
+        state: present
+
+    - name: Дождаться запуска веб-интерфейса на порту 8080
+      ansible.builtin.uri:
+        url: "http://127.0.0"
+        status_code: 200
+      register: health_check
+      until: health_check.status == 200
+      retries: 24
+      delay: 5

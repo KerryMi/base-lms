@@ -1,0 +1,39 @@
+---
+- name: Базовая настройка base-lms-prod-01
+  hosts: lms_prod
+  become: true
+
+  tasks:
+    - name: Обновить кэш apt и системные пакеты
+      ansible.builtin.apt:
+        update_cache: true
+        upgrade: safe
+
+    - name: Установить базовые пакеты
+      ansible.builtin.apt:
+        name:
+          - curl
+          - git
+          - htop
+          - ca-certificates
+          - gnupg
+        state: present
+
+    - name: Установить Docker и Docker Compose из репозитория Ubuntu
+      ansible.builtin.apt:
+        name:
+          - docker.io
+          - docker-compose-v2
+        state: present
+
+    - name: Запустить и включить службу Docker
+      ansible.builtin.systemd:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Добавить пользователя ubuntu в группу docker
+      ansible.builtin.user:
+        name: ubuntu
+        groups: docker
+        append: true
