@@ -4,12 +4,16 @@ resource "vkcs_compute_keypair" "base_lms_key" {
   public_key = file("~/.ssh/id_ed25519.pub")
 }
 
-# 2. Ищем конфигурацию ВМ (2 vCPU / 4 GB RAM)
-data "vkcs_compute_flavor" "base_lms_flavor" {
+# 2. Шаблон кластера Kubernetes (версию проверь в актуальном списке VK Cloud)
+data "vkcs_kubernetes_clustertemplate" "base_lms_template" {
+  version = "1.31"
+}
+
+data "vkcs_compute_flavor" "base_lms_node_flavor" {
   name = "STD2-2-4"
 }
 
-# 3. Ищем образ Ubuntu 24.04
+# 4. Ищем образ Ubuntu 24.04
 data "vkcs_images_image" "ubuntu" {
   visibility = "public"
   most_recent = true
@@ -19,44 +23,39 @@ data "vkcs_images_image" "ubuntu" {
   }
 }
 
-# 4. Создаем виртуальную машину
-resource "vkcs_compute_instance" "base_lms_prod" {
-  name                    = "base-lms-prod-01"
-  flavor_id               = data.vkcs_compute_flavor.base_lms_flavor.id
-  key_pair                = vkcs_compute_keypair.base_lms_key.name
-  security_group_ids      = [vkcs_networking_secgroup.base_lms_secgroup.id]
-  availability_zone       = "MS1"
-
-  block_device {
-    uuid                  = data.vkcs_images_image.ubuntu.id
-    source_type           = "image"
-    volume_size           = 25
-    volume_type           = "ceph-ssd"
-    destination_type      = "volume"
-    delete_on_termination = true
-  }
-
-  network {
-    uuid = vkcs_networking_network.base_lms_net.id
-  }
+# 4. Управляемый кластер Kubernetes в приватной сети
+resource "vkcs_kubernetes_cluster" "base_lms_k8s" {
+  name                = "base-lms-k8s"
+  cluster_template_id = data.vkcs_kubernetes_clustertemplate.base_lms_template.id
+  network_id          = vkcs_networking_network.base_lms_net.id
+  subnet_id           = vkcs_networking_subnet.base_lms_subnet.id
+  availability_zone   = "MS1"
+  floating_ip_enabled = true
 
   depends_on = [
     vkcs_networking_router_interface.base_lms_router_iface
   ]
 }
 
-# 5. Выделяем публичный (белый) IP-адрес и привязываем к ВМ
-resource "vkcs_networking_floatingip" "base_lms_fip" {
-  pool = data.vkcs_networking_network.extnet.name
+# 5. Группа рабочих узлов (минимум для старта и экономии)
+resource "vkcs_kubernetes_node_group" "base_lms_workers" {
+  cluster_id          = vkcs_kubernetes_cluster.base_lms_k8s.id
+  name                = "base-lms-workers"
+  flavor_id           = data.vkcs_compute_flavor.base_lms_node_flavor.id
+  node_count          = 1
+  min_nodes           = 1
+  max_nodes           = 3
+  autoscaling_enabled = false
+  volume_type         = "ceph-ssd"
+  volume_size         = 25
 }
 
-resource "vkcs_compute_floatingip_associate" "base_lms_fip_assoc" {
-  floating_ip = vkcs_networking_floatingip.base_lms_fip.address
-  instance_id = vkcs_compute_instance.base_lms_prod.id
+output "k8s_cluster_id" {
+  value       = vkcs_kubernetes_cluster.base_lms_k8s.id
+  description = "ID кластера Kubernetes base-lms"
 }
 
-# Выводим готовый IP-адрес в консоль после создания
-output "server_public_ip" {
-  value       = vkcs_networking_floatingip.base_lms_fip.address
-  description = "Публичный IP-адрес продакшен-сервера base-lms"
+output "k8s_api_address" {
+  value       = vkcs_kubernetes_cluster.base_lms_k8s.api_address
+  description = "Адрес API кластера"
 }
