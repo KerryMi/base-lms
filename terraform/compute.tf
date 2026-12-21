@@ -6,7 +6,7 @@ resource "vkcs_compute_keypair" "base_lms_key" {
 
 # 2. Ищем конфигурацию для master и worker-узлов
 data "vkcs_compute_flavor" "base_lms_node_flavor" {
-  name = "STD2-2-4"
+  name = "STD2-2-8"
 }
 
 # 3. Управляемый кластер Kubernetes v2 в приватной сети
